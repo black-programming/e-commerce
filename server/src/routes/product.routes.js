@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { ROLES } from '../constants/index.js';
+import * as engagementController from '../controllers/engagement.controller.js';
 import * as productController from '../controllers/product.controller.js';
 import {
   authenticateUser,
@@ -8,6 +9,11 @@ import {
 } from '../middleware/auth.middleware.js';
 import { uploadProductImagesMiddleware } from '../middleware/upload.middleware.js';
 import { validateParams, validateQuery, validateRequest } from '../middleware/validateRequest.js';
+import {
+  createReviewSchema,
+  listReviewsQuerySchema,
+  productIdParamSchema as reviewProductIdParamSchema,
+} from '../validators/engagement.validator.js';
 import {
   createProductSchema,
   listProductsQuerySchema,
@@ -42,6 +48,19 @@ router.get(
   '/:id/related',
   validateParams(productIdParamSchema),
   productController.getRelatedProducts
+);
+router.get(
+  '/:productId/reviews',
+  validateParams(reviewProductIdParamSchema),
+  validateQuery(listReviewsQuerySchema),
+  engagementController.getProductReviews
+);
+router.post(
+  '/:productId/reviews',
+  authenticateUser,
+  validateParams(reviewProductIdParamSchema),
+  validateRequest(createReviewSchema),
+  engagementController.createProductReview
 );
 router.get(
   '/:id',

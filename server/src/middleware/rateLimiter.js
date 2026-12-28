@@ -28,3 +28,17 @@ export const apiRateLimiter = rateLimit({
     message: 'Too many requests. Please slow down and try again shortly.',
   },
 });
+
+/**
+ * Dedicated rate limiter for sensitive payment endpoints.
+ */
+export const paymentRateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: env.nodeEnv === 'test' ? 200 : 30,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    success: false,
+    message: 'Too many payment requests. Please wait a moment and try again.',
+  },
+});

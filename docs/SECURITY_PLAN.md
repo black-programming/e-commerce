@@ -93,3 +93,19 @@
 - All secrets (`DATABASE_URL`, `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`, `CLOUDINARY_API_SECRET`, `SMTP_PASS`) are loaded via `.env` (excluded in `.gitignore`).
 - Server startup executes an environment schema check (`config/env.js`) and **fails fast** if any required secret is missing.
 - `.env.example` documents all required keys with placeholder values.
+
+---
+
+## 9. Phase 14 Security Audit & Hardening Status
+
+### Hardening Applied
+- **Payment Rate Limiter**: Added `paymentRateLimiter` (`30 req / 15 min` in dev/prod) on `/api/payments/create-order`, `/api/payments/verify`, and `/api/payments/failure`.
+- **Production Error Masking**: `errorHandler.js` now explicitly masks unexpected `5xx` error messages as `'Internal Server Error'` when `NODE_ENV === 'production'`.
+- **Reverse Proxy Support**: `app.set('trust proxy', 1)` enabled in production so rate limiting and secure cookies behave accurately behind load balancers/reverse proxies.
+- **CSV Formula Injection Protection**: Analytics CSV exports neutralize cells starting with `=`, `+`, `-`, `@`, `\t`, or `\r`.
+- **Verified Clean Checks**:
+  - Zero tracked `.env` files in Git (`git ls-files`).
+  - Zero `dangerouslySetInnerHTML`, `innerHTML`, `eval(`, `new Function`, or hardcoded `rzp_live_` keys in `client/src/` or `server/src/`.
+  - `prisma validate` passed cleanly across all 7 migrations.
+  - Constant-time HMAC-SHA256 verification active for both Razorpay Checkout callbacks and raw-body webhooks.
+

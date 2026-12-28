@@ -1,12 +1,21 @@
 import { Route, Routes } from 'react-router-dom';
 import { AccountOverviewPage } from '../pages/Account/AccountOverviewPage';
 import { AddressesPage } from '../pages/Account/AddressesPage';
+import { NotificationsPage } from '../pages/Account/NotificationsPage';
+import { OrderDetailsPage } from '../pages/Account/OrderDetailsPage';
 import { OrdersPage } from '../pages/Account/OrdersPage';
 import { WishlistPage } from '../pages/Account/WishlistPage';
 import { AddProductPage } from '../pages/Admin/AddProductPage';
+import { AdminCategoriesPage } from '../pages/Admin/AdminCategoriesPage';
+import { AdminCouponsPage } from '../pages/Admin/AdminCouponsPage';
+import { AdminDashboardPage } from '../pages/Admin/AdminDashboardPage';
 import { AdminInventoryPage } from '../pages/Admin/AdminInventoryPage';
+import { AdminOrdersPage } from '../pages/Admin/AdminOrdersPage';
+import { AdminPaymentsPage } from '../pages/Admin/AdminPaymentsPage';
 import { AdminProductDetailPage } from '../pages/Admin/AdminProductDetailPage';
 import { AdminProductsPage } from '../pages/Admin/AdminProductsPage';
+import { AdminReportsPage } from '../pages/Admin/AdminReportsPage';
+import { AdminReviewsPage } from '../pages/Admin/AdminReviewsPage';
 import { EditProductPage } from '../pages/Admin/EditProductPage';
 import { ForgotPasswordPage } from '../pages/Auth/ForgotPasswordPage';
 import { LoginPage } from '../pages/Auth/LoginPage';
@@ -21,6 +30,7 @@ import { ProductDetailsPage } from '../pages/ProductDetails/ProductDetailsPage';
 import { ProductsPage } from '../pages/Products/ProductsPage';
 import { AdminRoute } from './AdminRoute';
 import { CustomerRoute } from './CustomerRoute';
+import { ProtectedRoute } from './ProtectedRoute';
 import { PublicRoute } from './PublicRoute';
 
 export function AppRoutes() {
@@ -31,7 +41,14 @@ export function AppRoutes() {
       <Route path="/category/:category" element={<ProductsPage />} />
       <Route path="/product/:id" element={<ProductDetailsPage />} />
       <Route path="/cart" element={<CartPage />} />
-      <Route path="/checkout" element={<CheckoutPage />} />
+      <Route
+        path="/checkout"
+        element={
+          <ProtectedRoute>
+            <CheckoutPage />
+          </ProtectedRoute>
+        }
+      />
 
       <Route
         path="/login"
@@ -83,10 +100,26 @@ export function AppRoutes() {
         }
       />
       <Route
+        path="/account/orders/:id"
+        element={
+          <CustomerRoute>
+            <OrderDetailsPage />
+          </CustomerRoute>
+        }
+      />
+      <Route
         path="/account/wishlist"
         element={
           <CustomerRoute>
             <WishlistPage />
+          </CustomerRoute>
+        }
+      />
+      <Route
+        path="/account/notifications"
+        element={
+          <CustomerRoute>
+            <NotificationsPage />
           </CustomerRoute>
         }
       />
@@ -99,7 +132,47 @@ export function AppRoutes() {
         }
       />
 
-      {/* Admin Product & Inventory Management Routes */}
+      {/* Admin Dashboard, Analytics, Catalog, Orders, Payments & Reports Routes */}
+      <Route
+        path="/admin"
+        element={
+          <AdminRoute>
+            <AdminDashboardPage />
+          </AdminRoute>
+        }
+      />
+      <Route
+        path="/admin/reports"
+        element={
+          <AdminRoute>
+            <AdminReportsPage />
+          </AdminRoute>
+        }
+      />
+      <Route
+        path="/admin/categories"
+        element={
+          <AdminRoute>
+            <AdminCategoriesPage />
+          </AdminRoute>
+        }
+      />
+      <Route
+        path="/admin/coupons"
+        element={
+          <AdminRoute>
+            <AdminCouponsPage />
+          </AdminRoute>
+        }
+      />
+      <Route
+        path="/admin/reviews"
+        element={
+          <AdminRoute>
+            <AdminReviewsPage />
+          </AdminRoute>
+        }
+      />
       <Route
         path="/admin/products"
         element={
@@ -137,6 +210,22 @@ export function AppRoutes() {
         element={
           <AdminRoute>
             <AdminInventoryPage />
+          </AdminRoute>
+        }
+      />
+      <Route
+        path="/admin/orders"
+        element={
+          <AdminRoute>
+            <AdminOrdersPage />
+          </AdminRoute>
+        }
+      />
+      <Route
+        path="/admin/payments"
+        element={
+          <AdminRoute>
+            <AdminPaymentsPage />
           </AdminRoute>
         }
       />

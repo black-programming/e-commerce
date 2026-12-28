@@ -113,7 +113,16 @@ Base URL: `/api`
 
 | Method | Endpoint | Purpose | Auth | Role | Request / Response (High-Level) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| `POST` | `/checkout/summary` | Calculate authoritative subtotal, discount, tax, shipping | Yes | CUSTOMER | **Req**: `{ addressId, couponCode? }` → **Res (200)**: `{ subtotal, discountAmount, taxAmount, shippingFee, totalAmount, appliedCoupon? }` |
+| `GET` | `/addresses` | List authenticated user's saved addresses | Yes | Authenticated | **Res (200)**: `Address[]` (ordered by `isDefault DESC`) |
+| `GET` | `/addresses/:id` | Get a single owned address | Yes | Owner | **Res (200)**: `Address` |
+| `POST` | `/addresses` | Create address (`HOME`/`WORK`/`OTHER`, optional landmark & alt phone) | Yes | Authenticated | **Req**: `Address` payload → **Res (201)**: `Address` |
+| `PUT` | `/addresses/:id` | Update an owned address | Yes | Owner | **Req**: Partial `Address` → **Res (200)**: Updated `Address` |
+| `PATCH` | `/addresses/:id/default` | Set address as default (clears others atomically) | Yes | Owner | **Res (200)**: Updated `Address` |
+| `DELETE` | `/addresses/:id` | Delete address (promotes another if deleted was default) | Yes | Owner | **Res (200)**: `{ message }` |
+| `GET` | `/checkout/shipping-methods` | List configured delivery options (`STANDARD`, `EXPRESS`) | No | Public | **Res (200)**: `ShippingMethod[]` |
+| `POST` | `/checkout/validate` | Authoritatively validate cart, address, shipping, and coupon | Yes | Authenticated | **Req**: `{ addressId, shippingMethod, couponCode? }` → **Res (200)**: `{ items, address, shippingMethod, appliedCoupon, subtotal, discount, shippingFee, tax, total, currency }` |
+| `GET` | `/coupons/available` | Discover active, unexpired coupons | No | Public | **Res (200)**: `Coupon[]` |
+| `POST` | `/coupons/validate` | Validate coupon code against user's live DB cart subtotal | Yes | Authenticated | **Req**: `{ code }` → **Res (200)**: `{ valid, coupon, discount, subtotal }` |
 
 ---
 
@@ -121,10 +130,16 @@ Base URL: `/api`
 
 | Method | Endpoint | Purpose | Auth | Role | Request / Response (High-Level) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| `POST` | `/orders` | Place order from cart & reserve inventory | Yes | CUSTOMER | **Req**: `{ addressId, couponCode?, notes? }` → **Res (201)**: `{ order, razorpayOrder }` |
-| `GET` | `/orders` | List customer's order history (paginated) | Yes | CUSTOMER | **Query**: `?page=1&limit=10&status=` → **Res (200)**: `{ items: OrderSummary[], meta }` |
-| `GET` | `/orders/:id` | Get full order details & tracking timeline | Yes | CUSTOMER (Owner) | **Res (200)**: `{ order, items, payment, timeline }` |
-| `POST` | `/orders/:id/cancel` | Cancel an order (if `PENDING` or `CONFIRMED`) | Yes | CUSTOMER (Owner) | **Req**: `{ reason? }` → **Res (200)**: Updated `Order` |
+| `POST` | `/orders` | Place order atomically with idempotency key, snapshots & stock deduction | Yes | Authenticated | **Headers**: `Idempotency-Key?` **Req**: `{ addressId, shippingMethod, couponCode?, notes? }` → **Res (201/200)**: `Order` |
+| `GET` | `/orders` | List authenticated customer's orders (paginated + status filter) | Yes | Authenticated | **Query**: `?status=&page=1&limit=10` → **Res (200)**: `{ data: Order[], pagination }` |
+| `GET` | `/orders/:id` | Get historical snapshot details of an owned order | Yes | Owner | **Res (200)**: `Order` |
+| `GET` | `/orders/:id/tracking` | Get 7-stage fulfillment timeline & status history | Yes | Owner | **Res (200)**: `{ orderId, orderNumber, status, timeline, history }` |
+| `POST` | `/orders/:id/cancel` | Cancel eligible order (`PENDING`/`CONFIRMED`/`PROCESSING`) & restore stock once | Yes | Owner | **Req**: `{ reason? }` → **Res (200)**: Updated `Order` |
+| `POST` | `/orders/:id/return` | Submit return request for a `DELIVERED` order | Yes | Owner | **Req**: `{ reason }` → **Res (200)**: Updated `Order` |
+| `GET` | `/admin/orders/stats` | Get order status KPI counts | Yes | ADMIN | **Res (200)**: `{ totalOrders, pendingOrders, processingOrders, shippedOrders, deliveredOrders, cancelledOrders }` |
+| `GET` | `/admin/orders` | List all orders with search, status & date-range filters | Yes | ADMIN | **Query**: `?search=&status=&fromDate=&toDate=&page=1` → **Res (200)**: `{ data: Order[], pagination }` |
+| `GET` | `/admin/orders/:id` | Get full admin order detail | Yes | ADMIN | **Res (200)**: `Order` |
+| `PATCH` | `/admin/orders/:id/status` | Transition order status (enforcing valid lifecycle) & log history | Yes | ADMIN | **Req**: `{ status, note? }` → **Res (200)**: Updated `Order` |
 
 ---
 
@@ -199,3 +214,99 @@ Base URL: `/api`
 | `GET` | `/admin/analytics/sales` | Revenue & order volume time-series | Yes | ADMIN | **Query**: `?period=7d\|30d\|90d\|1y` → **Res (200)**: `{ series: [{ date, revenue, orders }] }` |
 | `GET` | `/admin/analytics/top-products` | Best-selling products by revenue & units | Yes | ADMIN | **Query**: `?limit=10` → **Res (200)**: `TopProduct[]` |
 | `GET` | `/admin/analytics/categories` | Revenue breakdown by category | Yes | ADMIN | **Res (200)**: `[{ category, revenue, orderCount }]` |
+
+---
+
+## 15. Payment Gateway APIs (Phase 11 — Razorpay)
+
+### Customer Payment Endpoints
+| Method | Endpoint | Purpose | Auth | Role | Notes |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `POST` | `/payments/create-order` | Create or reuse a Razorpay order for an existing unpaid E-Commerce order | Yes | CUSTOMER/ADMIN | Reads authoritative `order.totalAmount` from PostgreSQL; supports `Idempotency-Key` |
+| `POST` | `/payments/verify` | Verify Razorpay checkout signature (`razorpay_order_id`, `razorpay_payment_id`, `razorpay_signature`) | Yes | CUSTOMER/ADMIN | Constant-time HMAC-SHA256 verification + optional Razorpay API fetch |
+| `POST` | `/payments/failure` | Record client-reported failure or modal dismissal without overwriting paid orders | Yes | CUSTOMER/ADMIN | Sets attempt to `FAILED` or `CANCELLED` |
+| `GET` | `/payments` | Paginated payment history for authenticated user | Yes | CUSTOMER/ADMIN | Supports `page`, `limit`, `status` |
+| `GET` | `/payments/:id` | Single payment details (ownership enforced) | Yes | CUSTOMER/ADMIN | Includes refund history |
+| `GET` | `/orders/:id/payment` | Payment summary & retry eligibility for an order | Yes | CUSTOMER/ADMIN | Ownership enforced |
+
+### Webhook Endpoint
+| Method | Endpoint | Purpose | Auth | Notes |
+| :--- | :--- | :--- | :--- | :--- |
+| `POST` | `/webhooks/razorpay` | Receive Razorpay webhook events | HMAC Signature (`x-razorpay-signature`) | Uses raw JSON body (`express.raw`) before `express.json()`; idempotent via `payment_events.event_id` |
+
+Supported events: `payment.authorized`, `payment.captured`, `payment.failed`, `order.paid`, `refund.created`, `refund.processed`, `refund.failed`.
+
+### Admin Payment & Refund Endpoints
+| Method | Endpoint | Purpose | Auth | Role |
+| :--- | :--- | :--- | :--- | :--- |
+| `GET` | `/admin/payments/stats` | Payment KPI summary (total, captured, pending, failed, refunded, captured sum) | Yes | ADMIN |
+| `GET` | `/admin/payments` | Search, filter (`status`, `startDate`, `endDate`), paginate all payments | Yes | ADMIN |
+| `GET` | `/admin/payments/:id` | Full payment details, refunds, and webhook audit events | Yes | ADMIN |
+| `POST` | `/admin/payments/:id/refund` | Initiate full or partial refund via Razorpay SDK | Yes | ADMIN |
+
+### Razorpay Dashboard Setup (Test Mode)
+1. Create a Razorpay account and switch to **Test Mode**.
+2. Generate API Keys (`RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`) and add them to `server/.env`. Set `VITE_RAZORPAY_KEY_ID` (public Key ID only) in `client/.env`.
+3. Under **Account & Settings → Webhooks**, add `https://<your-public-domain>/api/webhooks/razorpay`, set a strong secret matching `RAZORPAY_WEBHOOK_SECRET`, and subscribe to `payment.authorized`, `payment.captured`, `payment.failed`, `order.paid`, `refund.created`, `refund.processed`, and `refund.failed`.
+
+---
+
+## 16. Admin Dashboard, Business Analytics & Reports APIs (Phase 12)
+
+All endpoints require `authenticateUser` + `authorizeRoles(ADMIN)`.
+
+| Method | Endpoint | Purpose | Query Params |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/admin/dashboard/overview` | KPI cards with comparison-period % change | `range`, `startDate`, `endDate` |
+| `GET` | `/admin/dashboard/recent-activity` | Combined real event feed (orders, payments, customers, inventory, refunds) | `limit` |
+| `GET` | `/admin/analytics/sales` | Daily/weekly/monthly sales trend (fills zero-sales buckets) | `range`, `interval`, `startDate`, `endDate` |
+| `GET` | `/admin/analytics/revenue` | Gross sales, discounts, tax, shipping, captured revenue, refunds & net revenue | `range`, `startDate`, `endDate` |
+| `GET` | `/admin/analytics/orders` | Order status distribution & recent orders | `range`, `limit`, `startDate`, `endDate` |
+| `GET` | `/admin/analytics/products` | Product status counts, top-selling products & low-stock items | `range`, `limit`, `startDate`, `endDate` |
+| `GET` | `/admin/analytics/inventory` | Total stock, low/out-of-stock counts & recent movements | `limit` |
+| `GET` | `/admin/analytics/customers` | Total/new/repeat customers, top customers & safe recent registrations | `range`, `limit`, `startDate`, `endDate` |
+| `GET` | `/admin/analytics/payments` | Payment attempt counts, status distribution, captured & refund totals | `range`, `limit`, `startDate`, `endDate` |
+| `GET` | `/admin/reports/:type` | Report generation (`sales`, `orders`, `products`, `inventory`, `customers`, `payments`) | `range`, `startDate`, `endDate`, `format=json\|csv` |
+
+### KPI & Revenue Calculation Rules
+- **Captured Revenue**: Sum of `payments.amount` where status is in `['CAPTURED', 'REFUND_PENDING', 'PARTIALLY_REFUNDED', 'REFUNDED']`. Failed/pending/cancelled attempts are excluded.
+- **Refunds**: Sum of `refunds.amount` where `status = 'PROCESSED'`.
+- **Net Revenue**: `max(0, Captured Revenue - Processed Refunds)`.
+- **Gross Sales**: Sum of `orders.subtotal` for non-cancelled orders.
+- **Average Order Value (AOV)**: Sum of `orders.totalAmount` divided by count of non-cancelled orders.
+- **Percentage Changes**: Computed against an equal-length preceding window and returned as `null` when previous period data is `0`.
+- **CSV Export**: Formula-injection characters (`=`, `+`, `-`, `@`, tab, CR) are neutralized with a leading single quote.
+
+---
+
+## 17. Advanced E-Commerce APIs (Phase 13)
+
+### Wishlist
+- `GET /api/wishlist` — Retrieve authenticated customer's wishlist
+- `POST /api/wishlist/items` — Add product (`{ productId }`, duplicate-safe)
+- `DELETE /api/wishlist/items/:itemId` — Remove item
+- `DELETE /api/wishlist` — Clear wishlist
+
+### Product Reviews & Ratings
+- `GET /api/products/:productId/reviews` — Public paginated approved reviews with rating summary & distribution
+- `POST /api/products/:productId/reviews` — Verified-purchase review submission (requires `DELIVERED` order)
+- `PUT /api/reviews/:reviewId` — Edit own review
+- `DELETE /api/reviews/:reviewId` — Delete own review (or admin)
+- `GET /api/admin/reviews` — Admin list with stats, search & status filters
+- `PATCH /api/admin/reviews/:reviewId/status` — Admin moderate (`APPROVED`, `PENDING`, `HIDDEN`) & recalculate product rating
+
+### Notifications (Private REST In-App)
+- `GET /api/notifications` — Paginated customer notifications
+- `GET /api/notifications/unread-count` — Unread count for Navbar bell
+- `PATCH /api/notifications/:notificationId/read` — Mark single read
+- `PATCH /api/notifications/read-all` — Mark all read
+- `DELETE /api/notifications/:notificationId` — Delete notification
+
+### Recently Viewed & Recommendations
+- `GET /api/recently-viewed` — Customer viewing history (max 12)
+- `POST /api/recently-viewed/:productId` — Record view (duplicate-safe, moves to top)
+- `DELETE /api/recently-viewed` — Clear history
+- `GET /api/recommendations` — Rule-based recommendations using wishlist, purchase history & featured/rating fallback
+
+
+

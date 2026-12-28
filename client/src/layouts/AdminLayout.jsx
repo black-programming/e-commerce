@@ -14,9 +14,16 @@ import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 
 const ADMIN_LINKS = [
+  { to: '/admin', label: 'Overview', icon: SlidersIcon, end: true },
   { to: '/admin/products', label: 'Products', icon: PackageIcon, end: true },
   { to: '/admin/products/new', label: 'Add Product', icon: PlusIcon },
+  { to: '/admin/categories', label: 'Categories', icon: PackageIcon },
   { to: '/admin/inventory', label: 'Inventory', icon: SlidersIcon },
+  { to: '/admin/orders', label: 'Orders', icon: PackageIcon },
+  { to: '/admin/payments', label: 'Payments', icon: SlidersIcon },
+  { to: '/admin/reviews', label: 'Reviews', icon: PackageIcon },
+  { to: '/admin/coupons', label: 'Coupons', icon: PlusIcon },
+  { to: '/admin/reports', label: 'Reports', icon: PackageIcon },
 ];
 
 export function AdminLayout({ title, children }) {
@@ -39,13 +46,13 @@ export function AdminLayout({ title, children }) {
         }`}
       >
         <div className="flex h-16 items-center justify-between border-b border-[var(--border-default)] px-5">
-          <Link to="/admin/products" className="flex items-center gap-2.5">
+          <Link to="/admin" className="flex items-center gap-2.5">
             <span className="flex h-8 w-8 items-center justify-center rounded-[var(--radius-sm)] bg-[var(--color-primary)] text-sm font-bold text-white">
               A
             </span>
             <div>
               <p className="text-sm font-bold text-[var(--text-primary)]">Aurelia Admin</p>
-              <p className="text-[11px] text-[var(--text-muted)]">Catalog &amp; Inventory</p>
+              <p className="text-[11px] text-[var(--text-muted)]">Dashboard &amp; Analytics</p>
             </div>
           </Link>
           <button

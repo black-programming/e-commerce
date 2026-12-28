@@ -1,78 +1,108 @@
-import { createContext, useContext, useState } from 'react';
-import { INITIAL_CART_IDS, INITIAL_WISHLIST_IDS, PRODUCTS } from '../utils/mockData';
+import { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import {
+  addToWishlistApi,
+  clearWishlistApi,
+  getWishlist,
+  removeFromWishlistApi,
+} from '../services/engagementService';
+import { useAuth } from './AuthContext';
 
 const StoreContext = createContext(null);
 
 export function StoreProvider({ children }) {
-  const [cartItems, setCartItems] = useState(() =>
-    INITIAL_CART_IDS.map((entry) => {
-      const product = PRODUCTS.find((p) => p.id === entry.productId);
-      return product ? { product, quantity: entry.quantity } : null;
-    }).filter(Boolean)
-  );
-
-  const [wishlistIds, setWishlistIds] = useState(INITIAL_WISHLIST_IDS);
+  const { isAuthenticated } = useAuth();
+  const [wishlistItems, setWishlistItems] = useState([]);
+  const [wishlistLoading, setWishlistLoading] = useState(false);
   const [toast, setToast] = useState(null);
 
-  const showToast = (message) => {
+  const showToast = useCallback((message) => {
     const id = Date.now();
     setToast({ id, message });
     setTimeout(() => {
       setToast((current) => (current?.id === id ? null : current));
     }, 2600);
-  };
+  }, []);
 
-  const addToCart = (product, quantity = 1) => {
-    setCartItems((prev) => {
-      const existing = prev.find((item) => item.product.id === product.id);
-      if (existing) {
-        const nextQty = Math.min(existing.quantity + quantity, product.stock);
-        return prev.map((item) =>
-          item.product.id === product.id ? { ...item, quantity: nextQty } : item
-        );
+  const refreshWishlist = useCallback(async () => {
+    if (!isAuthenticated) {
+      setWishlistItems([]);
+      return;
+    }
+    setWishlistLoading(true);
+    try {
+      const res = await getWishlist();
+      setWishlistItems(res.data?.items || []);
+    } catch {
+      // Keep current state on transient network error
+    } finally {
+      setWishlistLoading(false);
+    }
+  }, [isAuthenticated]);
+
+  useEffect(() => {
+    refreshWishlist();
+  }, [refreshWishlist]);
+
+  const wishlistIds = wishlistItems.map((i) => i.productId);
+
+  const toggleWishlist = useCallback(
+    async (productId) => {
+      if (!isAuthenticated) {
+        showToast('Please sign in to save items to your wishlist');
+        return;
       }
-      return [...prev, { product, quantity: Math.min(quantity, product.stock) }];
-    });
-    showToast(`Added "${product.name}" to cart`);
-  };
+      const existing = wishlistItems.find((i) => i.productId === productId);
+      try {
+        if (existing) {
+          const res = await removeFromWishlistApi(existing.id);
+          setWishlistItems(res.data?.items || []);
+          showToast('Removed from wishlist');
+        } else {
+          const res = await addToWishlistApi(productId);
+          setWishlistItems(res.data?.items || []);
+          showToast('Saved to wishlist');
+        }
+      } catch (err) {
+        showToast(err.message || 'Unable to update wishlist');
+      }
+    },
+    [isAuthenticated, wishlistItems, showToast]
+  );
 
-  const updateCartQuantity = (productId, quantity) => {
-    setCartItems((prev) =>
-      prev
-        .map((item) => {
-          if (item.product.id !== productId) return item;
-          const clamped = Math.max(1, Math.min(quantity, item.product.stock));
-          return { ...item, quantity: clamped };
-        })
-    );
-  };
+  const removeWishlistItemById = useCallback(
+    async (itemId) => {
+      try {
+        const res = await removeFromWishlistApi(itemId);
+        setWishlistItems(res.data?.items || []);
+        showToast('Removed from wishlist');
+      } catch (err) {
+        showToast(err.message || 'Unable to remove item');
+      }
+    },
+    [showToast]
+  );
 
-  const removeFromCart = (productId) => {
-    setCartItems((prev) => prev.filter((item) => item.product.id !== productId));
-    showToast('Removed item from cart');
-  };
-
-  const toggleWishlist = (productId) => {
-    setWishlistIds((prev) => {
-      const exists = prev.includes(productId);
-      showToast(exists ? 'Removed from wishlist' : 'Saved to wishlist');
-      return exists ? prev.filter((id) => id !== productId) : [...prev, productId];
-    });
-  };
-
-  const cartCount = cartItems.reduce((sum, item) => sum + item.quantity, 0);
+  const clearWishlist = useCallback(async () => {
+    try {
+      await clearWishlistApi();
+      setWishlistItems([]);
+      showToast('Wishlist cleared');
+    } catch (err) {
+      showToast(err.message || 'Unable to clear wishlist');
+    }
+  }, [showToast]);
 
   return (
     <StoreContext.Provider
       value={{
-        cartItems,
+        wishlistItems,
         wishlistIds,
-        cartCount,
+        wishlistLoading,
         toast,
-        addToCart,
-        updateCartQuantity,
-        removeFromCart,
+        refreshWishlist,
         toggleWishlist,
+        removeWishlistItemById,
+        clearWishlist,
         showToast,
       }}
     >

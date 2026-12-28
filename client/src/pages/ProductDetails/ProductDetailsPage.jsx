@@ -11,19 +11,23 @@ import { Breadcrumb } from '../../components/common/Breadcrumb';
 import { SectionHeading } from '../../components/common/SectionHeading';
 import { ProductEmptyState } from '../../components/products/ProductEmptyState';
 import { ProductGrid } from '../../components/products/ProductGrid';
+import { ProductReviewsSection } from '../../components/products/ProductReviewsSection';
 import { ProductDetailSkeleton } from '../../components/products/ProductSkeleton';
 import { QuickViewModal } from '../../components/products/QuickViewModal';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
 import { Modal } from '../../components/ui/Modal';
+import { useAuth } from '../../context/AuthContext';
 import { useCart } from '../../context/CartContext';
 import { MainLayout } from '../../layouts/MainLayout';
+import { recordRecentlyViewedApi } from '../../services/engagementService';
 import { getProductById, getRelatedProducts } from '../../services/productService';
 import { formatPrice } from '../../utils/formatters';
 import { adaptProduct, FALLBACK_PRODUCT_IMAGE } from '../../utils/productAdapter';
 
 export function ProductDetailsPage() {
   const { id } = useParams();
+  const { isAuthenticated } = useAuth();
   const { addToCart, pendingIds } = useCart();
 
   const [product, setProduct] = useState(null);
@@ -66,6 +70,12 @@ export function ProductDetailsPage() {
   useEffect(() => {
     loadProduct();
   }, [loadProduct]);
+
+  useEffect(() => {
+    if (isAuthenticated && product?.id) {
+      recordRecentlyViewedApi(product.id).catch(() => {});
+    }
+  }, [isAuthenticated, product?.id]);
 
   const activePrice = selectedVariant ? Number(selectedVariant.price) : product?.price || 0;
   const activeStock = selectedVariant ? selectedVariant.stockQuantity : product?.stockQuantity || 0;
@@ -332,6 +342,8 @@ export function ProductDetailsPage() {
             </div>
 
             {/* Related Products */}
+            <ProductReviewsSection productId={product.id} />
+
             <section className="mt-16">
               <SectionHeading
                 eyebrow="More in this collection"

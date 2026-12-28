@@ -22,6 +22,7 @@ import { formatPrice } from '../../utils/formatters';
 import { adaptProduct } from '../../utils/productAdapter';
 import { SearchBar } from '../common/SearchBar';
 import { Dropdown } from '../ui/Dropdown';
+import { NotificationBell } from './NotificationBell';
 
 export function Navbar() {
   const { theme, toggleTheme } = useTheme();
@@ -141,6 +142,8 @@ export function Navbar() {
             )}
           </button>
 
+          <NotificationBell />
+
           <Link
             to="/account/wishlist"
             aria-label={`Wishlist (${wishlistIds.length} items)`}
@@ -186,10 +189,10 @@ export function Navbar() {
                   </div>
                   {user?.role === 'ADMIN' && (
                     <Link
-                      to="/admin/products"
+                      to="/admin"
                       className="block rounded-[var(--radius-sm)] px-3 py-2 font-medium text-[var(--color-primary)] hover:bg-[var(--bg-subtle)]"
                     >
-                      Admin Products
+                      Admin Dashboard
                     </Link>
                   )}
                   <Link

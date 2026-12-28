@@ -150,3 +150,37 @@ Example response when healthy:
   }
 }
 ```
+
+---
+
+## 9. Completed Modules (Phases 1–15 Prepared)
+
+- **Customer Storefront**: Responsive React + Vite UI (light/dark themes), catalog search/filters/sorting, product details, related products, recently viewed, recommendations, wishlist, persistent cart with guest merge, address book, coupon checkout, order placement & tracking timeline, Razorpay payment checkout & retry, verified-purchase reviews, and in-app notification center.
+- **Admin Portal (`/admin`)**: KPI dashboard & SVG sales/order charts, reports with safe CSV export (`/admin/reports`), products CRUD & Cloudinary images, categories CRUD, inventory & movement history, order status management, Razorpay payments & refunds, coupon management, and review moderation.
+- **Security & Testing**: bcrypt (12 rounds), short-lived JWT + rotating HttpOnly refresh cookies, RBAC, Zod validation, Helmet, CORS, rate limiters (`auth`, `api`, `payment`), HMAC-SHA256 Razorpay & raw-body webhook verification, production 5xx error masking, and automated Node integration test suites.
+
+---
+
+## 10. Running Automated Tests
+
+```bash
+cd server
+npm test
+```
+
+*(Runs sequentially with `--test-concurrency=1` against the configured test/dev PostgreSQL database.)*
+
+---
+
+## 11. Production Deployment
+
+Production deployment manifests and guides are ready:
+
+- **Backend (Render)**: [render.yaml](render.yaml)
+- **Frontend (Vercel)**: [client/vercel.json](client/vercel.json)
+- **Full Deployment Runbook**: [docs/DEPLOYMENT_GUIDE.md](docs/DEPLOYMENT_GUIDE.md)
+- **Environment Variables Reference**: [docs/ENVIRONMENT_VARIABLES.md](docs/ENVIRONMENT_VARIABLES.md)
+- **API Documentation**: [docs/API_DOCUMENTATION.md](docs/API_DOCUMENTATION.md)
+- **Database Schema**: [docs/DATABASE_SCHEMA.md](docs/DATABASE_SCHEMA.md)
+- **Security Plan**: [docs/SECURITY_PLAN.md](docs/SECURITY_PLAN.md)
+

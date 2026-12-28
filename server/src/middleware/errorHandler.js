@@ -36,6 +36,11 @@ export function errorHandler(err, req, res, next) {
     console.error(`[Error] ${statusCode} - ${message}`);
   }
 
+  // Never leak internal details for unexpected 500 errors in production
+  if (env.nodeEnv === 'production' && statusCode >= 500) {
+    message = 'Internal Server Error';
+  }
+
   const responseBody = {
     success: false,
     message,

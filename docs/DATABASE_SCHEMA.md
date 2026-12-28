@@ -41,6 +41,13 @@ erDiagram
     COUPONS ||--o{ ORDERS : "applied to"
     ORDERS ||--o{ ORDER_ITEMS : "contains"
     ORDERS ||--o{ PAYMENTS : "paid via"
+    ORDERS ||--o{ REFUNDS : "refunded via"
+    ORDERS ||--o{ ORDER_STATUS_HISTORY : "tracks"
+    PAYMENTS ||--o{ REFUNDS : "has"
+    PAYMENTS ||--o{ PAYMENT_EVENTS : "logs"
+    USERS ||--o{ NOTIFICATIONS : "receives"
+    USERS ||--o{ RECENTLY_VIEWED : "views"
+    PRODUCTS ||--o{ RECENTLY_VIEWED : "viewed by"
 ```
 
 ---

@@ -13,16 +13,24 @@ import { ProductGrid } from '../../components/products/ProductGrid';
 import { QuickViewModal } from '../../components/products/QuickViewModal';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
+import { useAuth } from '../../context/AuthContext';
 import { MainLayout } from '../../layouts/MainLayout';
 import { getCategories } from '../../services/categoryService';
+import {
+  getRecentlyViewedApi,
+  getRecommendationsApi,
+} from '../../services/engagementService';
 import { getProducts } from '../../services/productService';
 import { formatPrice } from '../../utils/formatters';
 import { adaptProduct, FALLBACK_PRODUCT_IMAGE } from '../../utils/productAdapter';
 
 export function HomePage() {
+  const { isAuthenticated } = useAuth();
   const [categories, setCategories] = useState([]);
   const [featuredProducts, setFeaturedProducts] = useState([]);
   const [newestProducts, setNewestProducts] = useState([]);
+  const [recommendedProducts, setRecommendedProducts] = useState([]);
+  const [recentlyViewed, setRecentlyViewed] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -34,14 +42,16 @@ export function HomePage() {
     setLoading(true);
     setError('');
     try {
-      const [catRes, featRes, newRes] = await Promise.all([
+      const [catRes, featRes, newRes, recRes] = await Promise.all([
         getCategories(),
         getProducts({ featured: 'true', limit: 4 }),
         getProducts({ sort: 'newest', limit: 4 }),
+        getRecommendationsApi({ limit: 4 }).catch(() => ({ data: [] })),
       ]);
       setCategories(catRes.data || []);
       setFeaturedProducts((featRes.data || []).map(adaptProduct));
       setNewestProducts((newRes.data || []).map(adaptProduct));
+      setRecommendedProducts((recRes.data || []).map(adaptProduct));
     } catch (err) {
       setError(err.message || 'Unable to load storefront catalog.');
     } finally {
@@ -52,6 +62,16 @@ export function HomePage() {
   useEffect(() => {
     loadHomeCatalog();
   }, [loadHomeCatalog]);
+
+  useEffect(() => {
+    if (!isAuthenticated) {
+      setRecentlyViewed([]);
+      return;
+    }
+    getRecentlyViewedApi()
+      .then((res) => setRecentlyViewed((res.data || []).slice(0, 4).map(adaptProduct)))
+      .catch(() => setRecentlyViewed([]));
+  }, [isAuthenticated]);
 
   const heroProduct = featuredProducts[0] || newestProducts[0] || null;
 
@@ -229,6 +249,38 @@ export function HomePage() {
           onQuickView={setQuickViewProduct}
         />
       </section>
+
+      {/* 5b. Recommended For You */}
+      {recommendedProducts.length > 0 && (
+        <section className="mx-auto max-w-7xl px-4 pt-16 sm:px-6 lg:px-8">
+          <SectionHeading
+            eyebrow="Picked For You"
+            title="Recommended Products"
+            actionLabel="View all"
+            actionTo="/shop"
+          />
+          <ProductGrid
+            products={recommendedProducts}
+            onQuickView={setQuickViewProduct}
+          />
+        </section>
+      )}
+
+      {/* 5c. Recently Viewed */}
+      {recentlyViewed.length > 0 && (
+        <section className="mx-auto max-w-7xl px-4 pt-16 sm:px-6 lg:px-8">
+          <SectionHeading
+            eyebrow="Your History"
+            title="Recently Viewed"
+            actionLabel="Explore more"
+            actionTo="/shop"
+          />
+          <ProductGrid
+            products={recentlyViewed}
+            onQuickView={setQuickViewProduct}
+          />
+        </section>
+      )}
 
       {/* 6. Benefits */}
       <section className="mx-auto max-w-7xl px-4 pt-16 sm:px-6 lg:px-8">
