@@ -19,9 +19,29 @@ if (env.nodeEnv === 'production') {
 app.use(helmet());
 
 // CORS configuration with credentials for HttpOnly refresh cookies
+// Supports comma-separated CLIENT_URL values and exact Vercel deployment aliases
+const allowedOrigins = new Set(
+  [
+    ...String(env.clientUrl || '')
+      .split(',')
+      .map((o) => o.trim().replace(/\/+$/, ''))
+      .filter(Boolean),
+    'https://e-commerce-five-zeta-59.vercel.app',
+    'https://e-commerce-black-queen.vercel.app',
+  ]
+);
+
 app.use(
   cors({
-    origin: env.clientUrl,
+    origin: (origin, callback) => {
+      // Allow non-browser requests (curl, health checks, webhooks)
+      if (!origin) return callback(null, true);
+      const normalized = origin.replace(/\/+$/, '');
+      if (allowedOrigins.has(normalized)) {
+        return callback(null, true);
+      }
+      return callback(null, false);
+    },
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization', 'Idempotency-Key'],
